@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>attic</title>
+<style>
+  body { background:#0d0f14; color:#d8dbe2; font-family:'Courier New',monospace;
+         max-width:38rem; margin:4rem auto; padding:0 1.5rem; line-height:1.6; }
+  h1 { font-weight:normal; font-size:1.2rem; color:#9aa0ad; }
+  input { padding:.5rem; background:#161a22; color:#fff; border:1px solid #2c3340; font:inherit; width:16rem; }
+  button { padding:.5rem 1rem; background:#b23a48; color:#fff; border:0; font:inherit; cursor:pointer; }
+  pre { white-space:pre-wrap; border-left:3px solid #4caf7a; padding-left:1rem; }
+  .dim { color:#6b7280; }
+</style>
+</head>
+<body>
+<h1>attic</h1>
+<p>Locked. I only open this for a face I have stopped wearing.</p>
+<p><input id="mask" placeholder="name of the retired face" autocomplete="off">
+<button id="open">open</button></p>
+<p id="msg" class="dim"></p>
+<pre id="note" hidden></pre>
+<script>
+const SALT = "9fJl2C5qe2e/SmEnwnwdDw==", IV = "xX3/lIwKps9agjH0", CT = "y0hlX6a73Z2PBqWZpsSMLIsod70y6pH6A1E+cRVXxbzbFK0uPQGM47MxpDvevM+nG9W/aW8+Sc1bNpPV3HItJCKVyadAYei7TpENCE0uapCx4c4LNIVp6F5/k0uh95zqN5suK1xEXxSaJpxaFkDVYLSlaxh+yyvX0BKRmM/7Q4gudkvEukbCvg+9HgIbLqoNAB8TqgrIxTrwpOhtpxXfUsE8A05A0Pj9Ul4JBMqY6ihHRLcjNcEQ", ITER = 200000;
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const norm = s => s.toLowerCase().trim().split(/\s+/).join(" ");
+async function unlock() {
+  const msg = document.getElementById("msg");
+  try {
+    const material = await crypto.subtle.importKey(
+      "raw", new TextEncoder().encode(norm(document.getElementById("mask").value)),
+      "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey(
+      {name: "PBKDF2", salt: bytes(SALT), iterations: ITER, hash: "SHA-256"},
+      material, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: bytes(IV)}, key, bytes(CT));
+    const note = document.getElementById("note");
+    note.textContent = new TextDecoder().decode(plain);
+    note.hidden = false;
+    msg.textContent = "";
+  } catch (e) {
+    msg.textContent = "That face is still in use. Or it never was mine.";
+  }
+}
+document.getElementById("open").addEventListener("click", unlock);
+document.getElementById("mask").addEventListener("keydown", e => { if (e.key === "Enter") unlock(); });
+</script>
+</body>
+</html>
